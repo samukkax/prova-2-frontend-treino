@@ -1,0 +1,251 @@
+services:
+  nodevitecompiler-container:
+    build:
+      context: .
+      dockerfile: docker/node24-vite-compiler/Dockerfile
+    command: ["npx", "vite", "build", "--watch"]
+    volumes:
+      - public-volume:/app/public
+      - ./resources:/app/resources
+      - ./vite.config.js:/app/vite.config.js:ro
+      - ./tsconfig.json:/app/tsconfig.json:ro
+      - vite-nodemodules-volume:/app/node_modules
+    network_mode: none
+    restart: unless-stopped
+
+  nodevitehmr-container:
+    profiles: ["dev"]
+    build:
+      context: .
+      dockerfile: docker/node-vite-hmr/Dockerfile
+    command: ["npx", "vite", "--host", "0.0.0.0", "--port", "5172"]
+    volumes:
+      - ./resources:/app/resources
+      - ./vite.config.js:/app/vite.config.js:ro
+      - ./tsconfig.json:/app/tsconfig.json:ro
+      - nodemodules-volume:/app/node_modules
+    ports: ["5172:5172"]
+    networks: [edge-network]
+    restart: unless-stopped
+
+  nginx-container:
+    build:
+      context: .
+      dockerfile: docker/nginx/Dockerfile
+    env_file: [.env]
+    ports: ["${NGINX_WEB_PORT:-8080}:80"]
+    volumes: [public-volume:/var/www/public:ro]
+    depends_on: [nodeweb-container, nodewebsocket-container, nodevitecompiler-container]
+    networks: [edge-network]
+    restart: unless-stopped
+
+  nodeweb-container:
+    build:
+      context: .
+      dockerfile: docker/node/Dockerfile
+    command: ["nodemon", "_web.js"]
+    env_file: [.env]
+    environment:
+      POSTGRES_HOST: postgres_host
+      POSTGRES_PORT: 5432
+      REDIS_HOST: redis_host
+      REDIS_PORT: 6379
+      RABBITMQ_HOST: rabbitmq_host
+      RABBITMQ_PORT: 5672
+      ELASTIC_HOST: elasticsearch_host
+      ELASTIC_PORT: 9200
+    volumes:
+      - ./:/app
+      - nodemodules-volume:/app/node_modules
+      - storage-volume:/app/storage
+    depends_on: [postgres-container, redis-container, rabbitmq-container, elasticsearch-container]
+    networks:
+      edge-network: { aliases: [nodeweb_host] }
+      data-network: { aliases: [nodeweb_host] }
+    restart: unless-stopped
+
+  nodewebsocket-container:
+    build:
+      context: .
+      dockerfile: docker/node/Dockerfile
+    command: ["nodemon", "_websocket.js", "--exchange", "notifications", "--port", "3001"]
+    env_file: [.env]
+    environment:
+      POSTGRES_HOST: postgres_host
+      POSTGRES_PORT: 5432
+      RABBITMQ_HOST: rabbitmq_host
+      RABBITMQ_PORT: 5672
+    volumes:
+      - ./:/app
+      - nodemodules-volume:/app/node_modules
+    depends_on: [postgres-container, rabbitmq-container]
+    networks:
+      edge-network: { aliases: [nodewebsocket_host] }
+      data-network: { aliases: [nodewebsocket_host] }
+    restart: unless-stopped
+
+  nodeworkersavemessage-container:
+    build:
+      context: .
+      dockerfile: docker/node/Dockerfile
+    command: ["nodemon", "_worker.js", "--queue=save-message"]
+    env_file: [.env]
+    environment:
+      POSTGRES_HOST: postgres_host
+      POSTGRES_PORT: 5432
+      RABBITMQ_HOST: rabbitmq_host
+      RABBITMQ_PORT: 5672
+    volumes:
+      - ./:/app
+      - nodemodules-volume:/app/node_modules
+    depends_on: [postgres-container, rabbitmq-container]
+    networks:
+      data-network: { aliases: [nodeworkersavemessage_host] }
+    restart: unless-stopped
+
+  nodeworkersyncelastic-container:
+    build:
+      context: .
+      dockerfile: docker/node/Dockerfile
+    command: ["nodemon", "_worker.js", "--queue=sync-elastic"]
+    env_file: [.env]
+    environment:
+      POSTGRES_HOST: postgres_host
+      POSTGRES_PORT: 5432
+      RABBITMQ_HOST: rabbitmq_host
+      RABBITMQ_PORT: 5672
+      ELASTIC_HOST: elasticsearch_host
+      ELASTIC_PORT: 9200
+    volumes:
+      - ./:/app
+      - nodemodules-volume:/app/node_modules
+    depends_on: [postgres-container, rabbitmq-container, elasticsearch-container]
+    networks:
+      data-network: { aliases: [nodeworkersyncelastic_host] }
+    restart: unless-stopped
+
+  nodemcp-container:
+    build:
+      context: .
+      dockerfile: docker/node/Dockerfile
+    command: ["nodemon", "_mcp.js", "--transport", "http", "--port", "3003"]
+    env_file: [.env]
+    environment:
+      POSTGRES_HOST: postgres_host
+      POSTGRES_PORT: 5432
+      ELASTIC_HOST: elasticsearch_host
+      ELASTIC_PORT: 9200
+    volumes:
+      - ./:/app
+      - nodemodules-volume:/app/node_modules
+    ports: ["${MCP_PORT:-3003}:3003"]
+    depends_on: [postgres-container, elasticsearch-container]
+    networks:
+      edge-network: { aliases: [nodemcp_host] }
+      data-network: { aliases: [nodemcp_host] }
+    restart: unless-stopped
+
+  nodecommand-container:
+    profiles: ["cli"]
+    build:
+      context: .
+      dockerfile: docker/node/Dockerfile
+    env_file: [.env]
+    environment:
+      POSTGRES_HOST: postgres_host
+      POSTGRES_PORT: 5432
+      REDIS_HOST: redis_host
+      REDIS_PORT: 6379
+      RABBITMQ_HOST: rabbitmq_host
+      RABBITMQ_PORT: 5672
+      ELASTIC_HOST: elasticsearch_host
+      ELASTIC_PORT: 9200
+    volumes:
+      - ./:/app
+      - nodemodules-volume:/app/node_modules
+    depends_on: [postgres-container, rabbitmq-container, elasticsearch-container, redis-container]
+    networks:
+      data-network: { aliases: [nodecommand_host] }
+
+  postgres-container:
+    image: postgres:18
+    env_file: [.env]
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      TZ: America/Sao_Paulo
+    volumes: [postgres-volume:/var/lib/postgresql]
+    networks:
+      data-network: { aliases: [postgres_host] }
+    restart: unless-stopped
+
+  elasticsearch-container:
+    image: elasticsearch:9.5.5
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - ES_JAVA_OPTS=-Xms512m -Xmx512m
+    volumes: [elastic-volume:/usr/share/elasticsearch/data]
+    networks:
+      data-network: { aliases: [elasticsearch_host] }
+    restart: unless-stopped
+
+  rabbitmq-container:
+    image: rabbitmq:3.13.1-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
+    ports: ["15672:15672"]
+    volumes: [rabbitmq-volume:/var/lib/rabbitmq]
+    networks:
+      data-network: { aliases: [rabbitmq_host] }
+    restart: unless-stopped
+
+  redis-container:
+    image: redis:7.4-alpine
+    networks:
+      data-network: { aliases: [redis_host] }
+    restart: unless-stopped
+
+  prometheus-container:
+    image: prom/prometheus:v3.5.0
+    volumes:
+      - ./docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-volume:/prometheus
+    depends_on: [nodeweb-container]
+    networks:
+      data-network: { aliases: [prometheus_host] }
+    restart: unless-stopped
+
+  grafana-container:
+    image: grafana/grafana:12.1.0
+    env_file: [.env]
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    ports: ["${GRAFANA_PORT:-3002}:3000"]
+    volumes:
+      - ./docker/grafana/provisioning:/etc/grafana/provisioning:ro
+      - grafana-volume:/var/lib/grafana
+    depends_on: [prometheus-container]
+    networks:
+      edge-network: { aliases: [grafana_host] }
+      data-network: { aliases: [grafana_host] }
+    restart: unless-stopped
+
+networks:
+  edge-network: { driver: bridge }
+  data-network: { driver: bridge }
+
+volumes:
+  nodemodules-volume:
+  vite-nodemodules-volume:
+  public-volume:
+  storage-volume:
+  postgres-volume:
+  elastic-volume:
+  rabbitmq-volume:
+  prometheus-volume:
+  grafana-volume:
