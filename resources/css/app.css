@@ -1,0 +1,28 @@
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: system-ui, -apple-system, sans-serif; background: #0f172a; color: #e2e8f0; min-height: 100vh; }
+a { color: #38bdf8; text-decoration: none; }
+a:hover { text-decoration: underline; }
+.nav { background: #1e293b; border-bottom: 1px solid #334155; padding: 12px 20px; display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: space-between; }
+.nav-links { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; font-size: 14px; }
+.nav-brand { font-weight: 700; color: #38bdf8; font-size: 16px; }
+.container { max-width: 960px; margin: 24px auto; padding: 0 16px; }
+.card { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 20px; margin-bottom: 16px; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.stack { display: flex; flex-direction: column; gap: 12px; }
+input, textarea, select { background: #0f172a; color: #f8fafc; border: 1px solid #475569; border-radius: 6px; padding: 9px 12px; width: 100%; font-size: 14px; }
+button { background: #0284c7; color: #fff; border: none; border-radius: 6px; padding: 9px 14px; cursor: pointer; font-weight: 600; font-size: 14px; }
+button:hover { background: #0369a1; }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+button.secondary { background: #334155; }
+button.danger { background: #dc2626; }
+table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
+th, td { text-align: left; padding: 10px; border-bottom: 1px solid #334155; }
+.badge { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; background: #334155; }
+.badge.hit { background: #15803d; color: #dcfce7; }
+.badge.miss { background: #b45309; color: #fef3c7; }
+.error { background: #7f1d1d; color: #fecaca; padding: 10px 12px; border-radius: 6px; font-size: 14px; }
+.success { background: #14532d; color: #bbf7d0; padding: 10px 12px; border-radius: 6px; font-size: 14px; }
+.muted { color: #94a3b8; font-size: 13px; }
+.chat-box { height: 320px; overflow-y: auto; background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.msg { background: #1e293b; padding: 8px 12px; border-radius: 8px; max-width: 80%; }
+.msg.mine { align-self: flex-end; background: #075985; }
