@@ -186,6 +186,7 @@ services:
       - discovery.type=single-node
       - xpack.security.enabled=false
       - ES_JAVA_OPTS=-Xms512m -Xmx512m
+      - cluster.routing.allocation.disk.threshold_enabled=false
     volumes: [elastic-volume:/usr/share/elasticsearch/data]
     networks:
       data-network: { aliases: [elasticsearch_host] }
