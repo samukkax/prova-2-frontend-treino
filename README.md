@@ -64,3 +64,12 @@ curl -s http://localhost:3003/mcp \
   -H "Accept: application/json, text/event-stream" \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
 ```
+
+## Diagramas
+
+- Modelo de dados: [docs/modelo.md](docs/modelo.md)
+- Arquitetura: [docs/arquitetura.md](docs/arquitetura.md)
+
+## O que não ficou pronto
+
+Nada.
